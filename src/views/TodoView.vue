@@ -1,190 +1,205 @@
 <script setup>
 import { ref } from 'vue'
-import TodoItem from '../components/TodoItem.vue'
-// 导入待办事项的Pinia store
-import { useTodoStore } from '../stores/todo'
+import {
+  Reading,
+  CreditCard,
+  Calendar,
+  Trophy,
+  House,
+  Tickets,
+  Timer,
+  Printer
+} from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 
-// 【Pinia状态管理】
-// 使用待办事项store
-const todoStore = useTodoStore()
+import { useRouter } from 'vue-router'
 
-// 输入框的响应式数据
-const newTodoText = ref('')
+const router = useRouter()
 
-// 添加待办事项的方法
-const addTodo = () => {
-  // 输入验证：去除前后空格后检查是否为空
-  const trimmedText = newTodoText.value.trim()
-  if (trimmedText) {
-    // 使用store的方法添加待办事项
-    todoStore.addTodo(trimmedText)
-    // 清空输入框
-    newTodoText.value = ''
+const services = ref([
+  {
+    category: '教务服务',
+    items: [
+      { id: 1, name: '课表查询', icon: Calendar, color: '#409EFF', desc: '查看本学期课程安排' },
+      { id: 2, name: '成绩查询', icon: Trophy, color: '#E6A23C', desc: '期末成绩与绩点查询' },
+      { id: 3, name: '考试安排', icon: Timer, color: '#F56C6C', desc: '考场与时间安排' },
+    ]
+  },
+  {
+    category: '校园生活',
+    items: [
+      { id: 4, name: '一卡通充值', icon: CreditCard, color: '#67C23A', desc: '在线充值与余额查询' },
+      { id: 5, name: '宿舍报修', icon: House, color: '#909399', desc: '宿舍设施故障报修' },
+      { id: 6, name: '图书馆选座', icon: Reading, color: '#409EFF', desc: '图书馆座位预约' },
+    ]
+  },
+  {
+    category: '行政办理',
+    items: [
+      { id: 7, name: '请假申请', icon: Tickets, color: '#E6A23C', desc: '学生在线请假' },
+      { id: 8, name: '证明打印', icon: Printer, color: '#409EFF', desc: '在读证明自助打印' },
+    ]
   }
+])
+
+const handleServiceClick = (item) => {
+  if (item.name === '请假申请') {
+    router.push('/todo/leave')
+    return
+  }
+  ElMessage.success(`正在进入${item.name}系统...`)
 }
 </script>
 
 <template>
-  <div class="todo-app">
-    <!-- 使用Element Plus的Card组件 -->
-    <el-card shadow="hover" class="todo-card">
-      <template #header>
-        <div class="card-header">
-          <h2>Todo List</h2>
-        </div>
-      </template>
-      
-      <!-- 添加待办事项 -->
-      <div class="add-todo">
-        <!-- 使用Element Plus的Input组件 -->
-        <el-input 
-          v-model="newTodoText" 
-          placeholder="添加新的待办事项..."
-          @keyup.enter="addTodo"
-          style="margin-right: 10px;"
-        />
-        <!-- 使用Element Plus的Button组件 -->
-        <el-button type="primary" @click="addTodo">
-          添加
-        </el-button>
-      </div>
-      
-      <el-divider />
-      
-      <!-- 待办事项列表 -->
-      <div class="todo-list">
-        <!-- 【新增功能：批量操作栏】 -->
-        <div class="batch-actions" v-if="todoStore.todos.length > 0">
-          <!-- 使用Element Plus的Space组件 -->
-          <el-space>
-            <el-checkbox 
-              :checked="todoStore.isAllSelected" 
-              @change="todoStore.toggleAllSelection"
-            >
-              全选
-            </el-checkbox>
-            <el-button 
-              type="danger" 
-              @click="todoStore.batchDeleteTodos"
-              :disabled="!todoStore.hasSelectedTodos"
-              size="small"
-            >
-              删除选中 ({{ todoStore.selectedTodoIds.size }})
-            </el-button>
-          </el-space>
-        </div>
-        
-        <!-- 使用Element Plus的Empty组件 -->
-        <el-empty 
-          v-if="todoStore.todos.length === 0" 
-          description="没有待办事项"
-        />
-        
-        <!-- 待办事项列表 -->
-        <div v-else class="todo-items-container">
-          <TodoItem 
-            v-for="todo in todoStore.todos" 
-            :key="todo.id"
-            :todo="todo"
-            :is-selected="todoStore.selectedTodoIds.has(todo.id)"
-            @delete="todoStore.deleteTodo"
-            @toggle="todoStore.toggleTodo"
-            @toggle-selection="todoStore.toggleTodoSelection"
-          />
+  <div class="campus-affairs">
+    <div class="page-header">
+      <h1>校园事务大厅</h1>
+      <p>一站式校园生活服务平台</p>
+    </div>
+
+    <div class="service-container">
+      <div v-for="(group, index) in services" :key="index" class="service-group">
+        <h2 class="group-title">{{ group.category }}</h2>
+        <div class="card-grid">
+          <div v-for="item in group.items" :key="item.id" class="service-card glass-panel"
+            @click="handleServiceClick(item)">
+            <div class="icon-wrapper" :style="{ backgroundColor: item.color + '20', color: item.color }">
+              <el-icon :size="24">
+                <component :is="item.icon" />
+              </el-icon>
+            </div>
+            <div class="card-content">
+              <h3>{{ item.name }}</h3>
+              <p>{{ item.desc }}</p>
+            </div>
+            <div class="hover-arrow">→</div>
+          </div>
         </div>
       </div>
-      
-      <el-divider />
-      
-      <!-- 统计信息 -->
-      <div class="stats">
-        <el-space>
-          <span>剩余 {{ todoStore.remainingCount }} 项待办</span>
-          <el-checkbox 
-            :checked="todoStore.isAllCompleted" 
-            @change="todoStore.toggleAllTodos"
-          >
-            全部标记为完成
-          </el-checkbox>
-        </el-space>
-      </div>
-    </el-card>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.todo-app {
-  max-width: 900px;
-  margin: 20px auto;
+.campus-affairs {
+  padding: 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  min-height: 100vh;
 }
 
-.todo-card {
-  margin-bottom: 20px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  border-radius: 8px;
-  overflow: hidden;
+.page-header {
+  margin-bottom: 3rem;
+  text-align: center;
 }
 
-.card-header {
+.page-header h1 {
+  font-size: 2.5rem;
+  color: #1f2937;
+  margin-bottom: 0.5rem;
+  font-weight: 800;
+}
+
+.page-header p {
+  color: #6b7280;
+  font-size: 1.1rem;
+}
+
+.service-group {
+  margin-bottom: 3rem;
+}
+
+.group-title {
+  font-size: 1.5rem;
+  color: #374151;
+  margin-bottom: 1.5rem;
+  padding-left: 1rem;
+  border-left: 4px solid #409EFF;
+  font-weight: 700;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.service-card {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  padding: 1.5rem;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
-.card-header h2 {
-  color: #333;
+.service-card:hover {
+  transform: translateY(-4px);
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+}
+
+.icon-wrapper {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 1.25rem;
+  transition: transform 0.3s ease;
+}
+
+.service-card:hover .icon-wrapper {
+  transform: scale(1.1) rotate(5deg);
+}
+
+.card-content h3 {
+  font-size: 1.1rem;
+  color: #1f2937;
+  margin-bottom: 0.25rem;
   font-weight: 600;
-  margin: 0;
 }
 
-.add-todo {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 20px;
-  padding: 0 5px;
+.card-content p {
+  font-size: 0.875rem;
+  color: #6b7280;
+  line-height: 1.4;
 }
 
-.todo-list {
-  margin-bottom: 20px;
+.hover-arrow {
+  position: absolute;
+  right: 1.5rem;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: all 0.3s ease;
+  color: #9ca3af;
+  font-weight: bold;
 }
 
-/* 【新增样式：批量操作栏】 */
-.batch-actions {
-  margin-bottom: 20px;
-  padding: 0 5px;
+.service-card:hover .hover-arrow {
+  opacity: 1;
+  transform: translateX(0);
 }
 
-.todo-items-container {
-  border: 1px solid #e6e6e6;
-  border-radius: 8px;
-  overflow: hidden;
-  background-color: #fff;
+/* Glassmorphism utility if not globally available */
+.glass-panel {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
-.stats {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #666;
-  font-size: 14px;
-  padding: 0 5px;
-}
+@media (max-width: 768px) {
+  .campus-affairs {
+    padding: 1rem;
+  }
 
-/* Element Plus 组件样式覆盖 */
-:deep(.el-input) {
-  flex: 1;
-}
-
-:deep(.el-card__header) {
-  padding: 16px 20px;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-:deep(.el-card__body) {
-  padding: 20px;
-}
-
-:deep(.el-divider) {
-  margin: 16px 0;
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

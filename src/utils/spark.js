@@ -13,7 +13,7 @@ export class SparkWebsocket {
     this.onOpen = null
   }
 
-  // Generate the signed URL
+  // 生成带签名的 URL
   getAuthUrl() {
     const host = new URL(this.url).host
     const path = new URL(this.url).pathname
@@ -62,7 +62,7 @@ export class SparkWebsocket {
     }
   }
 
-  // Send a message
+  // 发送消息
   send(messages, userId = 'user_001') {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
       console.error('WebSocket is not open')
@@ -76,7 +76,7 @@ export class SparkWebsocket {
       },
       parameter: {
         chat: {
-          domain: 'general', // You might need to change this based on the specific customization
+          domain: 'general', // 你可能需要根据具体定制进行修改
           temperature: 0.5,
           max_tokens: 2048
         }

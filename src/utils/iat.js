@@ -5,11 +5,11 @@ export class IatWebsocket {
     this.appId = config.appId
     this.apiKey = config.apiKey
     this.apiSecret = config.apiSecret
-    // Use the specific realtime voice dictation URL provided by user
+    // 使用用户提供的特定实时语音听写 URL
     this.url = 'wss://iat-api.xfyun.cn/v2/iat'
     this.socket = null
-    this.status = 'init' // init, recording, finished
-    this.onTextChange = null // callback(text, isLast)
+    this.status = 'init' // 初始化, 录音中, 完成
+    this.onTextChange = null // 回调函数(文本, 是否最后一句)
     this.onError = null
     this.onClose = null
   }
@@ -76,7 +76,7 @@ export class IatWebsocket {
           })
         })
         
-        // Check if this is the last sentence
+        // 检查是否是最后一句
         const isLast = jsonData.data.status === 2
         
         if (this.onTextChange) {
@@ -91,7 +91,7 @@ export class IatWebsocket {
   sendAudio(audioData, status) {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return
 
-    // status: 0=first frame, 1=intermediate frame, 2=last frame
+    // status: 0=首帧, 1=中间帧, 2=尾帧
     
     const payload = {
       common: {
@@ -102,7 +102,7 @@ export class IatWebsocket {
         domain: 'iat',
         accent: 'mandarin',
         vad_eos: 5000,
-        dwa: 'wpgs' // dynamic correction
+        dwa: 'wpgs' // 动态修正
       },
       data: {
         status: status,

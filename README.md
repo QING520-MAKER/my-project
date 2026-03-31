@@ -1,22 +1,25 @@
-# AI聊天应用教程
+# Qing-chat-vue
 
 这是一个基于 Vue 3 + Node.js 构建的AI聊天应用教学项目，实现了与讯飞MaaS平台的集成，支持流式对话功能。
 
 ## 技术栈
 
 ### 前端
+
 - Vue 3 (Composition API)
 - Vite
 - Element Plus
 - CSS3
 
 ### 后端
+
 - Node.js
 - 原生HTTP模块
 - HTTPS模块
 - dotenv
 
 ### AI服务
+
 - 讯飞MaaS平台 (xop3qwen1b7模型)
 
 ## 项目架构
@@ -56,7 +59,7 @@
 
 ```bash
 git clone <repository-url>
-cd yuan-chat-vue
+cd Qing-chat-vue
 ```
 
 ### 2. 配置环境变量
@@ -74,11 +77,13 @@ PORT=3000
 ### 3. 安装依赖
 
 #### 前端依赖
+
 ```bash
 npm install
 ```
 
 #### 后端依赖
+
 ```bash
 cd backend
 npm install
@@ -88,6 +93,7 @@ cd ..
 ### 4. 启动服务
 
 #### 启动后端服务
+
 ```bash
 cd backend
 npm run dev
@@ -96,7 +102,9 @@ npm run dev
 后端服务将运行在 `http://localhost:3000`
 
 #### 启动前端服务
+
 在新的终端窗口中：
+
 ```bash
 npm run dev
 ```
@@ -112,22 +120,26 @@ npm run dev
 ### 后端实现 (backend/index.js)
 
 #### HTTP服务器创建
+
 ```javascript
-const http = require('http');
+const http = require("http");
 const server = http.createServer((req, res) => {
   // 设置CORS头
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader("Access-Control-Allow-Origin", "*");
   // 处理请求...
 });
 ```
 
 #### API端点处理
+
 ```javascript
 // 处理POST请求到/api/chat
-if (req.method === 'POST' && req.url === '/api/chat') {
-  let body = '';
-  req.on('data', (chunk) => { body += chunk; });
-  req.on('end', () => {
+if (req.method === "POST" && req.url === "/api/chat") {
+  let body = "";
+  req.on("data", (chunk) => {
+    body += chunk;
+  });
+  req.on("end", () => {
     const requestData = JSON.parse(body);
     handleStreamRequest(requestData.messages, res);
   });
@@ -135,27 +147,28 @@ if (req.method === 'POST' && req.url === '/api/chat') {
 ```
 
 #### 流式响应处理
+
 ```javascript
 function handleStreamRequest(messages, res) {
   // 构造请求体
   const requestBody = {
-    model: 'xop3qwen1b7',
+    model: "xop3qwen1b7",
     messages: messages,
     max_tokens: 4000,
     temperature: 0.7,
-    stream: true
+    stream: true,
   };
-  
+
   // 发送HTTPS请求到MaaS平台
   const maasReq = https.request(options, (maasRes) => {
     // 设置SSE响应头
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+
     // 直接将MaaS响应传递给客户端
     maasRes.pipe(res);
   });
-  
+
   maasReq.write(JSON.stringify(requestBody));
   maasReq.end();
 }
@@ -164,28 +177,31 @@ function handleStreamRequest(messages, res) {
 ### 前端实现 (src/views/AIVIew.vue)
 
 #### 消息发送处理
+
 ```javascript
 const sendMessage = async () => {
   if (!inputMessage.value.trim() || isGenerating.value) return;
-  
+
   // 添加用户消息
-  const userMessage = { /* ... */ };
+  const userMessage = {
+    /* ... */
+  };
   messages.value.push(userMessage);
-  
+
   isGenerating.value = true;
-  
+
   try {
     // 调用后端API
-    const response = await fetch('http://localhost:3000/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: apiMessages })
+    const response = await fetch("http://localhost:3000/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: apiMessages }),
     });
-    
+
     // 处理流式响应
     await handleStreamResponse(response);
   } catch (error) {
-    ElMessage.error('获取AI回复失败');
+    ElMessage.error("获取AI回复失败");
   } finally {
     isGenerating.value = false;
   }
@@ -193,26 +209,29 @@ const sendMessage = async () => {
 ```
 
 #### 流式响应处理
+
 ```javascript
 const handleStreamResponse = async (response) => {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  
-  let aiReply = { /* ... */ };
+
+  let aiReply = {
+    /* ... */
+  };
   messages.value.push(aiReply);
-  
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    
+
     const chunk = decoder.decode(value, { stream: true });
-    const lines = chunk.split('\n');
-    
+    const lines = chunk.split("\n");
+
     for (const line of lines) {
-      if (line.startsWith('data: ')) {
+      if (line.startsWith("data: ")) {
         const data = line.slice(6).trim();
-        if (data === '[DONE]') break;
-        
+        if (data === "[DONE]") break;
+
         const json = JSON.parse(data);
         const content = json.choices[0].delta.content;
         if (content) {
@@ -229,27 +248,31 @@ const handleStreamResponse = async (response) => {
 ## 部署建议
 
 ### 开发环境
+
 - 使用 `npm run dev` 启动服务
 - 前端支持热重载
 
 ### 生产环境
+
 1. 构建前端生产版本：
+
 ```bash
 npm run build
 ```
 
 2. 配置Nginx反向代理：
+
 ```nginx
 server {
     listen 80;
     server_name example.com;
-    
+
     location / {
         root /path/to/dist;
         index index.html;
         try_files $uri $uri/ /index.html;
     }
-    
+
     location /api/ {
         proxy_pass http://localhost:3000/;
         proxy_http_version 1.1;
@@ -262,6 +285,7 @@ server {
 ```
 
 3. 使用PM2管理后端进程：
+
 ```bash
 cd backend
 pm install pm2 -g
@@ -271,23 +295,38 @@ pm start
 ## 常见问题
 
 ### 1. API请求失败
+
 - 检查 `.env` 文件中的API密钥是否正确
 - 确保网络连接正常，能够访问讯飞MaaS平台
 - 查看后端日志了解具体错误信息
 
 ### 2. 流式响应不显示
+
 - 检查浏览器控制台是否有JavaScript错误
 - 确认后端服务正常运行
 - 验证网络请求是否成功
 
 ### 3. 前端样式异常
+
 - 检查Element Plus是否正确安装
 - 清除浏览器缓存
 - 查看控制台是否有CSS错误
 
+## 技术文档
+
+项目详细的技术文档位于 `docs/` 目录下：
+
+- **[Pinia 对话上下文管理实现详解](./docs/pinia-chat-context-implementation.md)** - 详细解析使用 Pinia 管理对话状态的完整实现，包括设计思路、代码解析、最佳实践等
+- **[Pinia 状态持久化实现详解](./docs/pinia-persistedstate-implementation.md)** - 使用 pinia-plugin-persistedstate 实现状态持久化，页面刷新不丢失状态
+- **[Chat Store 优化分析](./docs/chat-store-optimization-analysis.md)** - 状态管理复杂度分析与优化建议
+- **[项目技术实现详述](./docs/project-technical-implementation.md)** - 系统总体架构、前后端设计与实现
+- **[AI 对话记录持久化功能](./docs/feature-chat-history.md)** - 对话历史功能的实现解析
+- **[前端优化详情](./docs/frontend-optimization-details.md)** - 前端性能优化实践
+
 ## 扩展学习
 
 ### 功能扩展建议
+
 1. 添加多模型选择功能
 2. 实现消息保存和加载
 3. 增加用户身份认证
@@ -295,7 +334,9 @@ pm start
 5. 支持文件上传和处理
 
 ### 技术深入学习
+
 - Vue 3 Composition API 官方文档
+- [Pinia 状态管理文档](https://pinia.vuejs.org/)
 - Node.js 流处理机制
 - Server-Sent Events (SSE) 协议
 - 讯飞MaaS平台 API 文档
@@ -311,6 +352,7 @@ MIT License
 ## 联系方式
 
 如有问题或建议，请通过以下方式联系：
+
 - GitHub Issues: <repository-issues-url>
 - 电子邮件: <your-email>
 

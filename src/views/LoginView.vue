@@ -1,61 +1,70 @@
 <template>
   <div class="login-page">
     <div class="split-container">
-      <!-- 左侧：营销/SaaS 风格展示区 -->
+      <!-- Left: Marketing/SaaS Style -->
       <div class="marketing-side">
         <div class="marketing-content">
-          <div class="logo">元聊校园</div>
-          <h1 class="headline">连接校园，<br>创造无限可能</h1>
+          <div class="logo">Qing Chat</div>
+          <h1 class="headline">开启您的<br>智慧校园之旅</h1>
           <p class="subheadline">
-            加入我们，体验新一代校园社交与协作平台。
-            高效沟通，即刻开始。
+            集成 AI 助手、教务管理与生活服务。
+            一站式平台，让校园生活更简单、更智能。
           </p>
 
           <div class="features-preview">
             <div class="feature-item">
-              <span class="icon">🚀</span>
+              <span class="icon">🤖</span>
               <div class="text">
-                <h3>极速协作</h3>
-                <p>实时消息，文件共享，让团队协作更轻松。</p>
+                <h3>AI 智能助手</h3>
+                <p>24小时在线，解答学术疑问与生活咨询。</p>
               </div>
             </div>
             <div class="feature-item">
-              <span class="icon">🛡️</span>
+              <span class="icon">📅</span>
               <div class="text">
-                <h3>安全可靠</h3>
-                <p>企业级加密，保障您的数据安全。</p>
+                <h3>事务一站通</h3>
+                <p>请假审批、图书借阅，线上流程极速办理。</p>
+              </div>
+            </div>
+            <div class="feature-item">
+              <span class="icon">📊</span>
+              <div class="text">
+                <h3>数据可视化</h3>
+                <p>个人成长轨迹，学业进度一目了然。</p>
               </div>
             </div>
           </div>
 
           <div class="social-proof">
-            <p>已被 50+ 高校社团信赖</p>
+            <p>已被 5,000+ 在校师生使用</p>
             <div class="avatars">
               <div class="avatar-group">
-                <span class="avatar">A</span>
-                <span class="avatar">B</span>
-                <span class="avatar">C</span>
-                <span class="avatar-more">+500</span>
+                <img src="https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png" class="avatar-img" />
+                <img src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" class="avatar-img" />
+                <img src="https://cube.elemecdn.com/9/c2/f0ee8a3c7c9638a54940382568c9dpng.png" class="avatar-img" />
+                <span class="avatar-more">+5k</span>
               </div>
             </div>
           </div>
         </div>
-        <!-- 背景装饰 -->
+        <!-- Background Decoration -->
         <div class="bg-decoration"></div>
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
       </div>
 
-      <!-- 右侧：登录表单区 -->
+      <!-- Right: Form Area -->
       <div class="form-side">
         <div class="form-container">
           <div class="form-header">
-            <h2>欢迎回来</h2>
-            <p>请登录您的账户以继续</p>
+            <h2>{{ isLogin ? '欢迎回来' : '创建账号' }}</h2>
+            <p>{{ isLogin ? '请登录您的账户以继续' : '注册一个新的账户开始体验' }}</p>
           </div>
 
-          <form @submit.prevent="handleLogin" class="login-form">
+          <form @submit.prevent="handleAuth" class="login-form">
             <div class="form-group">
-              <label for="username">学号 / 职工号</label>
-              <input type="text" id="username" v-model="form.username" placeholder="请输入您的学号" required>
+              <label for="username">用户名 / 学号</label>
+              <input type="text" id="username" v-model="form.username" placeholder="请输入您的用户名" required>
             </div>
 
             <div class="form-group">
@@ -63,7 +72,12 @@
               <input type="password" id="password" v-model="form.password" placeholder="请输入密码" required>
             </div>
 
-            <div class="form-options">
+            <div class="form-group" v-if="!isLogin">
+              <label for="confirmPassword">确认密码</label>
+              <input type="password" id="confirmPassword" v-model="form.confirmPassword" placeholder="请再次输入密码" required>
+            </div>
+
+            <div class="form-options" v-if="isLogin">
               <label class="checkbox-container">
                 <input type="checkbox" v-model="form.remember">
                 <span class="checkmark"></span>
@@ -73,12 +87,17 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" :disabled="loading">
-              {{ loading ? '登录中...' : '立即登录' }}
+              {{ loading ? (isLogin ? '登录中...' : '注册中...') : (isLogin ? '立即登录' : '立即注册') }}
             </button>
+
+            <div v-if="errorMessage" class="error-message">
+              {{ errorMessage }}
+            </div>
           </form>
 
           <div class="form-footer">
-            <p>还没有账号？ <a href="#">立即注册</a></p>
+            <p v-if="isLogin">还没有账号？ <a href="#" @click.prevent="toggleMode">立即注册</a></p>
+            <p v-else>已有账号？ <a href="#" @click.prevent="toggleMode">立即登录</a></p>
           </div>
         </div>
       </div>
@@ -87,38 +106,84 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useUserStore } from '../stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 const loading = ref(false)
+const isLogin = ref(true) // true 表示登录，false 表示注册
+const errorMessage = ref('')
+
+onMounted(() => {
+  // 访问登录页时清除用户会话
+  userStore.logout()
+})
+
 const form = reactive({
   username: '',
   password: '',
+  confirmPassword: '',
   remember: false
 })
 
-const handleLogin = async () => {
+const toggleMode = () => {
+  isLogin.value = !isLogin.value
+  errorMessage.value = ''
+  form.username = ''
+  form.password = ''
+  form.confirmPassword = ''
+}
+
+const handleAuth = async () => {
+  errorMessage.value = ''
+
+  if (!form.username || !form.password) {
+    errorMessage.value = '用户名和密码不能为空'
+    return
+  }
+
+  if (!isLogin.value && form.password !== form.confirmPassword) {
+    errorMessage.value = '两次输入的密码不一致'
+    return
+  }
+
   loading.value = true
-  // 模拟登录延迟
-  setTimeout(() => {
+  try {
+    const endpoint = isLogin.value ? '/api/login' : '/api/register'
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        username: form.username,
+        password: form.password
+      })
+    })
+
+    const data = await response.json()
+
+    if (data.success) {
+      ElMessage.success(isLogin.value ? '登录成功' : '注册成功')
+      // 使用 Pinia 保存用户信息
+      userStore.login(data.user)
+      router.push('/home')
+    } else {
+      errorMessage.value = data.message || (isLogin.value ? '登录失败' : '注册失败')
+    }
+  } catch (error) {
+    errorMessage.value = '网络错误，请稍后重试'
+    console.error(error)
+  } finally {
     loading.value = false
-    console.log('登录信息:', form)
-    // 登录成功后跳转到首页或其他页面
-    router.push('/home')
-  }, 1500)
+  }
 }
 </script>
 
 <style scoped>
-/* 
-  设计系统变量 - 沿用 SaaS 风格
-  Primary: #0EA5E9 (Sky Blue)
-  Secondary: #38BDF8
-  CTA: #F97316 (Orange)
-  Background: #F0F9FF (Pale Blue)
-  Text: #0C4A6E (Dark Blue)
-*/
 :root {
   --primary: #0EA5E9;
   --primary-hover: #0284C7;
@@ -134,14 +199,19 @@ const handleLogin = async () => {
   font-family: 'Nunito Sans', 'Rubik', sans-serif;
   background-color: white;
   overflow: hidden;
+  position: relative;
+  z-index: 10;
+  /* 确保位于任何全局背景之上 */
 }
 
 .split-container {
   display: flex;
   min-height: 100vh;
+  position: relative;
+  z-index: 11;
 }
 
-/* 左侧营销区 */
+/* 左侧：营销/SaaS 风格 */
 .marketing-side {
   flex: 1;
   background: linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%);
@@ -237,22 +307,17 @@ const handleLogin = async () => {
   display: flex;
 }
 
-.avatar {
+.avatar-img {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background-color: white;
   border: 2px solid #0EA5E9;
   margin-left: -10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #0EA5E9;
-  font-weight: 700;
-  font-size: 0.8rem;
+  object-fit: cover;
+  background-color: white;
 }
 
-.avatar:first-child {
+.avatar-img:first-child {
   margin-left: 0;
 }
 
@@ -282,7 +347,7 @@ const handleLogin = async () => {
   pointer-events: none;
 }
 
-/* 右侧表单区 */
+/* 右侧：表单区域 */
 .form-side {
   flex: 1;
   display: flex;
@@ -290,11 +355,23 @@ const handleLogin = async () => {
   justify-content: center;
   padding: 2rem;
   background-color: white;
+  /* 确保背景不透明 */
+  position: relative;
+  z-index: 20;
+  /* 确保表单位于最上层 */
 }
 
 .form-container {
   width: 100%;
   max-width: 420px;
+  background: white;
+  /* 双重保险 */
+  padding: 2rem;
+  /* 容器内边距 */
+  border-radius: 16px;
+  /* 可选：增加样式 */
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  /* 阴影用于与背景区分 */
 }
 
 .form-header {
@@ -334,6 +411,8 @@ const handleLogin = async () => {
   font-size: 1rem;
   transition: all 0.2s;
   color: #0C4A6E;
+  background-color: #fff;
+  /* 显式白色背景 */
 }
 
 .form-group input:focus {
@@ -412,7 +491,42 @@ const handleLogin = async () => {
   font-weight: 700;
 }
 
-/* 响应式调整 */
+.error-message {
+  margin-top: 1rem;
+  color: #ef4444;
+  font-size: 0.875rem;
+  text-align: center;
+  background: #fef2f2;
+  padding: 0.5rem;
+  border-radius: 6px;
+}
+
+/* 液态玻璃主题动画 */
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.4;
+  animation: float 20s infinite alternate;
+  pointer-events: none;
+}
+
+.blob-1 {
+  top: -10%;
+  left: -10%;
+  width: 400px;
+  height: 400px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.blob-2 {
+  bottom: -10%;
+  right: -10%;
+  width: 300px;
+  height: 300px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
 @media (max-width: 1024px) {
   .headline {
     font-size: 2.5rem;
@@ -432,7 +546,6 @@ const handleLogin = async () => {
     display: none;
   }
 
-  /* 在移动端隐藏营销区，或简化显示 */
   .form-side {
     padding: 4rem 2rem;
   }

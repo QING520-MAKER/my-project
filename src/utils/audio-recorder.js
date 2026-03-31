@@ -1,4 +1,4 @@
-// Audio Recorder Utility for capturing microphone input
+// 用于捕获麦克风输入的音频录制工具
 export class AudioRecorder {
   constructor(sampleRate = 16000) {
     this.sampleRate = sampleRate
@@ -26,15 +26,15 @@ export class AudioRecorder {
 
       this.source = this.audioContext.createMediaStreamSource(this.mediaStream)
       
-      // Create script processor for raw audio access
-      // bufferSize: 4096 (must be power of 2)
+      // 创建脚本处理器以访问原始音频
+      // bufferSize: 4096 (必须是2的幂)
       this.processor = this.audioContext.createScriptProcessor(4096, 1, 1)
 
       this.processor.onaudioprocess = (e) => {
         if (!this.onDataAvailable) return
 
         const inputData = e.inputBuffer.getChannelData(0)
-        // Convert float32 audio to int16
+        // 将 float32 音频转换为 int16
         const buffer = this.transAudioData(inputData)
         this.onDataAvailable(buffer)
       }
@@ -70,10 +70,10 @@ export class AudioRecorder {
     }
   }
 
-  // Convert Float32Array to Int16Array (PCM 16-bit)
+  // 将 Float32Array 转换为 Int16Array (PCM 16-bit)
   transAudioData(inputData) {
-    // Downsample if needed (not strictly necessary if context is 16k)
-    // Here we just convert format
+    // 如果需要则降采样（如果上下文是 16k 则非严格必要）
+    // 这里我们只是转换格式
     let data = new Float32Array(inputData)
     let out = new Int16Array(data.length)
     
