@@ -5,15 +5,19 @@ export default {
 </script>
 
 <script setup>
-import { ref, onMounted, nextTick, onUnmounted, computed } from 'vue'
+import { ref, onMounted, nextTick, onUnmounted, computed, watch } from 'vue'
 import { Refresh, Microphone, Mute, Promotion } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { AudioRecorder } from '../utils/audio-recorder'
 import { IatWebsocket } from '../utils/iat'
+import { useChatStore } from '../stores/chat'
 import logoImg from '../assets/logo.png'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
 import 'highlight.js/styles/atom-one-dark.css'
+
+// 使用 chat store
+const chatStore = useChatStore()
 
 // 初始化 Markdown 解析器
 const md = new MarkdownIt({
@@ -39,221 +43,398 @@ const IAT_CONFIG = {
   apiKey: '3ae52f7a84e315722cc9ca015d40bb36'
 }
 
-// 状态定义
-const messages = ref([])
-const inputMessage = ref('')
-const scroller = ref(null) // 重命名自 chatContainer
-const isGenerating = ref(false)
-const isRecording = ref(false)
+// 本地状态（仅用于UI控制）
+const scroller = ref(null)
 const recorder = ref(null)
 const iatWs = ref(null)
 let abortController = null
-const currentSessionId = ref(null)
+
+// 【重新设计的智能滚动机制】
+const scrollToBottom = (force = false) => {
+  nextTick(() => {
+    if (!scroller.value) return
+
+    // 尝试获取真正的滚动容器（兼容虚拟列表组件内部的实际滚动 div）
+    let scrollContainer = scroller.value.$el || scroller.value
+    if (scrollContainer && scrollContainer.classList && !scrollContainer.classList.contains('vue-recycle-scroller')) {
+      const innerScroller = scrollContainer.querySelector('.vue-recycle-scroller')
+      if (innerScroller) scrollContainer = innerScroller
+    }
+
+    if (scrollContainer && typeof scrollContainer.scrollTop !== 'undefined') {
+      const { scrollTop, scrollHeight, clientHeight } = scrollContainer
+
+      // 容差距离设为200px：距离底部超过200px说明用户划上去了
+      const isAtBottom = (scrollHeight - scrollTop - clientHeight) <= 10
+
+      if (!force && !isAtBottom) {
+        return // 拦截：用户已向上翻阅，不执行滚动
+      }
+    }
+
+    // 执行滚动
+    if (typeof scroller.value.scrollToBottom === 'function') {
+      scroller.value.scrollToBottom()
+    } else if (scrollContainer && scrollContainer.scrollHeight) {
+      scrollContainer.scrollTop = scrollContainer.scrollHeight
+    }
+  })
+}
+
+// 从 store 获取状态
+const messages = computed(() => chatStore.currentMessages)
+const inputMessage = computed({
+  get: () => chatStore.inputMessage,
+  set: (value) => chatStore.setInputMessage(value)
+})
+const isGenerating = computed(() => chatStore.isGenerating)
+const isRecording = computed(() => chatStore.isRecording)
 
 // 是否显示欢迎页（无消息时显示）
-const showWelcome = computed(() => messages.value.length === 0)
+const showWelcome = computed(() => !chatStore.hasMessages)
 
 // 监听全局新建对话事件（来自Sidebar）
 onMounted(() => {
+  // 1. 强制重置生成状态
+  chatStore.setGenerating(false)
+  if (abortController) {
+    abortController.abort()
+    abortController = null
+  }
+
+  if (scroller.value) {
+    scroller.value.scrollToBottom()
+  }
+
+  // 2. 监听全局事件
   window.addEventListener('trigger-new-chat', startNewChat)
   window.addEventListener('switch-session', handleSwitchSession)
-  scrollToBottom()
+  window.addEventListener('refresh-history', handleRefreshHistory)
+
+  // 3. 监听消息自动滚动
+  watch(() => chatStore.currentMessages, () => {
+    // 【关键修复】：绝对不能在这里传 true！否则打字时的每个字符都会强制置底！
+    scrollToBottom()
+  }, { deep: true })
 })
 
 onUnmounted(() => {
+  // 销毁时移除监听，防止内存泄漏和多次绑定
   window.removeEventListener('trigger-new-chat', startNewChat)
   window.removeEventListener('switch-session', handleSwitchSession)
-  if (abortController) abortController.abort()
+  window.removeEventListener('refresh-history', handleRefreshHistory)
   stopRecording()
 })
 
 // 切换会话
 const handleSwitchSession = async (event) => {
-  const sessionId = event.detail
-  if (sessionId === currentSessionId.value) return
+  if (chatStore.isGenerating) {
+    if (abortController) abortController.abort()
+    chatStore.setGenerating(false)
+  }
 
-  currentSessionId.value = sessionId
-  await loadMessages(sessionId)
+  chatStore.currentSessionId = event.detail
+
+  // 切换到一个新场景后强行置底
+  scrollToBottom(true)
 }
 
-// 加载消息
-const loadMessages = async (sessionId) => {
-  try {
-    const res = await fetch(`/api/sessions/${sessionId}/messages`)
-    if (res.ok) {
-      messages.value = await res.json()
-      scrollToBottom()
-    }
-  } catch (e) {
-    console.error('Failed to load messages', e)
-  }
+// 刷新历史列表
+const handleRefreshHistory = () => {
+  chatStore.refreshSessions()
 }
 
 // 开启新对话
-const startNewChat = () => {
-  if (isGenerating.value) return
-  currentSessionId.value = null
-  messages.value = [] // 清空消息，触发显示Welcome页
-  ElMessage.success('已开启新对话')
-}
-
-// 滚动到底部
-const scrollToBottom = () => {
-  nextTick(() => {
-    if (scroller.value && messages.value.length > 0) {
-      // 滚动到最后一个元素，并附加一个偏移量以确保完全可见
-      scroller.value.scrollToBottom()
+const startNewChat = async () => {
+  // 开启新对话时，中断正在进行的请求并重置状态
+  if (chatStore.isGenerating) {
+    if (abortController) {
+      abortController.abort()
     }
-  })
+    chatStore.setGenerating(false)
+  }
+
+  try {
+    // 1. 创建新会话
+    await chatStore.createSession()
+
+    // 2. 强制刷新列表获取最新数据
+    await chatStore.refreshSessions()
+
+    // 3. 将当前选中的会话设置为最新的会话（假设最新创建的在列表第一位返回）
+    if (chatStore.sessions && chatStore.sessions.length > 0) {
+      chatStore.currentSessionId = chatStore.sessions[0].id
+    }
+
+    window.dispatchEvent(new Event('refresh-history'))
+  } catch (error) {
+    console.error('新建对话失败:', error)
+    chatStore.currentSessionId = null
+  }
+
+  if (window.innerWidth <= 768) {
+    // 移动端开启新对话时，强制滚动到底部以显示输入框
+    setTimeout(() => {
+      if (scroller.value) {
+        scroller.value.scrollToBottom()
+      }
+    }, 100)
+  }
 }
 
 // 发送消息
 const sendMessage = async () => {
-  if (!inputMessage.value.trim() || isGenerating.value) return
+  if (!inputMessage.value.trim() || chatStore.isGenerating) return
 
   const content = inputMessage.value.trim()
-  inputMessage.value = ''
-  isGenerating.value = true
+  chatStore.setInputMessage('')
+  chatStore.setGenerating(true)
 
-  // 添加用户消息
-  messages.value.push({
-    id: Date.now(),
+  // 此时一定是有 currentSessionId 的，直接往当前对话塞入消息即可
+  const userMessageId = Date.now()
+  chatStore.addMessage({
+    id: userMessageId,
     role: 'user',
     content: content,
     timestamp: new Date().toLocaleString()
   })
-  scrollToBottom()
 
-  // 准备AI回复占位
-  const aiReply = {
-    id: Date.now() + 1,
+  // 刚发了消息，主动抢夺视线，传 true 强制滚动到底部
+  scrollToBottom(true)
+
+  const aiReplyId = Date.now() + 1
+  chatStore.addMessage({
+    id: aiReplyId,
     role: 'assistant',
     content: '',
     timestamp: new Date().toLocaleString()
-  }
-  messages.value.push(aiReply)
+  })
 
-  // 准备发送给后端的上下文
-  const context = messages.value
-    .slice(0, -1)
-    .filter(msg => msg.role === 'user' || msg.role === 'assistant')
-    .map(msg => ({ role: msg.role, content: msg.content }))
+  // 准备发送给后端的上下文（排除最后一条空的AI消息）
+  const context = chatStore.getContext().slice(0, -1)
+
+  // 用于存储累积的内容（在 try 块外定义，以便 catch 可以访问）
+  let accumulatedContent = ''
+  let timeoutId = null
+  let animationFrameId = null // 新增 rAF ID
+
+  // 清理函数重构
+  const cleanup = () => {
+    if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId)
+      animationFrameId = null
+    }
+    if (timeoutId) {
+      clearTimeout(timeoutId)
+      timeoutId = null
+    }
+    chatStore.setGenerating(false)
+  }
 
   try {
-    // 如果是新会话，先创建会话
-    if (!currentSessionId.value) {
-      const sessionRes = await fetch('/api/sessions', { method: 'POST' })
-      if (sessionRes.ok) {
-        const session = await sessionRes.json()
-        currentSessionId.value = session.id
-        // 通知Sidebar刷新列表
-        window.dispatchEvent(new Event('refresh-history'))
-      }
-    }
+    // （删除了原本在这里的 if(!chatStore.currentSessionId) ... 块）
 
     abortController = new AbortController()
+
+    // 设置超时（60秒）
+    timeoutId = setTimeout(() => {
+      if (chatStore.isGenerating) {
+        console.warn('Request timeout')
+        ElMessage.warning('请求超时，请重试')
+        cleanup()
+        if (accumulatedContent) {
+          chatStore.updateMessage(aiReplyId, accumulatedContent + '\n[请求超时]')
+        } else {
+          chatStore.updateMessage(aiReplyId, '[请求超时，请重试]')
+        }
+      }
+    }, 60000)
+
+    console.log('Fetching /api/chat with:', {
+      messages: context.length,
+      sessionId: chatStore.currentSessionId
+    })
+
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: context,
-        sessionId: currentSessionId.value
+        sessionId: chatStore.currentSessionId
       }),
       signal: abortController.signal
     })
 
+    console.log('Response status:', response.status, response.statusText)
+
     // 再次刷新列表以更新标题（因为第一条消息会生成标题）
     setTimeout(() => window.dispatchEvent(new Event('refresh-history')), 1000)
 
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`)
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => 'Unknown error')
+      console.error('Response error:', errorText)
+      throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`)
+    }
+
+    // 检查响应体是否存在
+    if (!response.body) {
+      throw new Error('Response body is null')
+    }
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
 
     // 流式打字机效果缓冲队列
     const bufferQueue = []
-    let isTyping = false
+    let streamEnded = false
 
-    const processBuffer = async () => {
-      if (isTyping || bufferQueue.length === 0) return
-      isTyping = true
+    // 重构：基于 requestAnimationFrame 的高性能消费队列
+    const processBuffer = () => {
+      if (bufferQueue.length > 0) {
+        // 自适应渲染：如果队列积压多，则每帧多渲染几个字符，防止长文本堆积
+        const chunkCount = Math.max(1, Math.ceil(bufferQueue.length / 5));
+        for (let i = 0; i < chunkCount && bufferQueue.length > 0; i++) {
+          accumulatedContent += bufferQueue.shift();
+        }
 
-      while (bufferQueue.length > 0) {
-        const char = bufferQueue.shift()
-        aiReply.content += char
-        // 每次更新都强制触发响应式更新
-        messages.value = [...messages.value]
+        // 使用 store 更新消息
+        chatStore.updateMessage(aiReplyId, accumulatedContent)
         scrollToBottom()
-        // 模拟打字速度：随机 10-30ms
-        await new Promise(resolve => setTimeout(resolve, Math.random() * 20 + 10))
       }
 
-      isTyping = false
+      // 如果流已结束且队列清空，则结束渲染
+      if (streamEnded && bufferQueue.length === 0) {
+        cleanup()
+        return
+      }
+
+      animationFrameId = requestAnimationFrame(processBuffer)
     }
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
+    // 启动 rAF 渲染循环
+    animationFrameId = requestAnimationFrame(processBuffer);
 
-      const chunk = decoder.decode(value)
-      const lines = chunk.split('\n')
+    const finishStream = () => {
+      streamEnded = true
+      // 这里不需要再设置 setInterval 等待，因为 processBuffer 的 rAF 循环会自动检测结束状态
+    }
 
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const dataStr = line.slice(6).trim()
-          if (dataStr === '[DONE]') {
-            // 等待缓冲区处理完毕
-            const checkDone = setInterval(() => {
-              if (bufferQueue.length === 0 && !isTyping) {
-                clearInterval(checkDone)
-                isGenerating.value = false
-              }
-            }, 100)
-            return
-          }
-          try {
-            const data = JSON.parse(dataStr)
-            if (data.content) {
-              // 将内容按字符推入缓冲队列
-              for (const char of data.content) {
-                bufferQueue.push(char)
-              }
-              processBuffer()
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+
+        if (done) {
+          // 流结束，等待缓冲区处理完毕
+          finishStream()
+          break
+        }
+
+        if (!value) continue
+
+        const chunk = decoder.decode(value, { stream: true })
+        const lines = chunk.split('\n')
+
+        for (const line of lines) {
+          if (!line.trim()) continue
+
+          if (line.startsWith('data: ')) {
+            const dataStr = line.slice(6).trim()
+            if (dataStr === '[DONE]') {
+              finishStream()
+              return
             }
-          } catch (e) {
-            console.error('Error parsing SSE data:', e)
+
+            try {
+              const data = JSON.parse(dataStr)
+
+              // 处理错误响应
+              if (data.error) {
+                console.error('API Error:', data.error)
+                ElMessage.error(data.error || '服务器返回错误')
+                finishStream()
+                chatStore.updateMessage(aiReplyId, accumulatedContent || '[服务器错误]')
+                return
+              }
+
+              // 处理内容
+              if (data.content) {
+                // 将内容按字符推入缓冲队列
+                for (const char of data.content) {
+                  bufferQueue.push(char)
+                }
+                // 注意：这里删除了 processBuffer() 调用，由 rAF 自动消费
+              }
+            } catch (e) {
+              console.error('Error parsing SSE data:', e, 'Raw data:', dataStr)
+              // 如果不是JSON格式，可能是其他格式的数据，尝试直接使用
+              if (dataStr && dataStr !== '[DONE]') {
+                for (const char of dataStr) {
+                  bufferQueue.push(char)
+                }
+              }
+            }
+          } else if (line.trim()) {
+            // 处理没有 "data: " 前缀的行（某些服务器可能直接发送JSON）
+            try {
+              const data = JSON.parse(line.trim())
+              if (data.content) {
+                for (const char of data.content) {
+                  bufferQueue.push(char)
+                }
+              }
+            } catch (e) {
+              // 忽略解析错误
+            }
           }
+        }
+      }
+    } catch (readError) {
+      console.error('Error reading stream:', readError)
+      if (!streamEnded) {
+        finishStream()
+        if (accumulatedContent) {
+          chatStore.updateMessage(aiReplyId, accumulatedContent + '\n[读取流时发生错误]')
+        } else {
+          chatStore.updateMessage(aiReplyId, '[读取流时发生错误]')
         }
       }
     }
   } catch (error) {
     if (error.name !== 'AbortError') {
       console.error('Fetch Error:', error)
-      ElMessage.error('连接发生错误')
-      aiReply.content += '\n[连接发生错误]'
+      ElMessage.error(error.message || '连接发生错误')
+      // 如果已经有内容，追加错误信息；否则直接设置错误信息
+      const errorMsg = accumulatedContent
+        ? accumulatedContent + '\n[连接发生错误]'
+        : '[连接发生错误]'
+      chatStore.updateMessage(aiReplyId, errorMsg)
     }
+    cleanup()
   } finally {
-    // 移除这里的 isGenerating.value = false，改为在 [DONE] 处处理
+    if (timeoutId) {
+      clearTimeout(timeoutId)
+      timeoutId = null
+    }
     abortController = null
   }
 }
 
 // 录音功能
 const toggleRecording = async () => {
-  if (isRecording.value) stopRecording()
+  if (chatStore.isRecording) stopRecording()
   else startRecording()
 }
 
 const startRecording = async () => {
   try {
-    isRecording.value = true
+    chatStore.setRecording(true)
     recorder.value = new AudioRecorder()
     iatWs.value = new IatWebsocket(IAT_CONFIG)
     iatWs.value.connect()
 
     let isFirstFrame = true
     iatWs.value.onTextChange = (text) => {
-      inputMessage.value += text
+      chatStore.setInputMessage(chatStore.inputMessage + text)
     }
 
     await recorder.value.start()
@@ -267,13 +448,13 @@ const startRecording = async () => {
   } catch (e) {
     console.error(e)
     ElMessage.error('无法启动录音')
-    isRecording.value = false
+    chatStore.setRecording(false)
   }
 }
 
 const stopRecording = () => {
-  if (!isRecording.value) return
-  isRecording.value = false
+  if (!chatStore.isRecording) return
+  chatStore.setRecording(false)
   if (iatWs.value) {
     iatWs.value.sendAudio(new Int16Array(0), 2)
     setTimeout(() => iatWs.value?.close(), 1000)
@@ -454,7 +635,7 @@ const stopRecording = () => {
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 24px;
+  padding: 5px;
   background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.8) 40%, rgba(255, 255, 255, 0.95) 100%);
   display: flex;
   flex-direction: column;
@@ -601,5 +782,12 @@ const stopRecording = () => {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* 找到对应的类名，例如类名是 .input-container，加上 margin-top */
+.input-container {
+  margin-top: 30px;
+  /* 调整这个数值来控制间距 */
+  /* 其他已有样式... */
 }
 </style>

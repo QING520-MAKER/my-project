@@ -1,104 +1,61 @@
 <template>
   <div class="login-page">
-    <div class="split-container">
-      <!-- Left: Marketing/SaaS Style -->
-      <div class="marketing-side">
-        <div class="marketing-content">
+    <!-- 全局液态流体背景 -->
+    <div class="liquid-bg">
+      <div class="blob color-1"></div>
+      <div class="blob color-2"></div>
+      <div class="blob color-3"></div>
+    </div>
+
+    <!-- 极简毛玻璃悬浮卡片主体 -->
+    <div class="glass-card">
+      <div class="form-container">
+        <!-- 项目名称与标题区域 -->
+        <div class="form-header">
           <div class="logo">Qing Chat</div>
-          <h1 class="headline">开启您的<br>智慧校园之旅</h1>
-          <p class="subheadline">
-            集成 AI 助手、教务管理与生活服务。
-            一站式平台，让校园生活更简单、更智能。
-          </p>
-
-          <div class="features-preview">
-            <div class="feature-item">
-              <span class="icon">🤖</span>
-              <div class="text">
-                <h3>AI 智能助手</h3>
-                <p>24小时在线，解答学术疑问与生活咨询。</p>
-              </div>
-            </div>
-            <div class="feature-item">
-              <span class="icon">📅</span>
-              <div class="text">
-                <h3>事务一站通</h3>
-                <p>请假审批、图书借阅，线上流程极速办理。</p>
-              </div>
-            </div>
-            <div class="feature-item">
-              <span class="icon">📊</span>
-              <div class="text">
-                <h3>数据可视化</h3>
-                <p>个人成长轨迹，学业进度一目了然。</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="social-proof">
-            <p>已被 5,000+ 在校师生使用</p>
-            <div class="avatars">
-              <div class="avatar-group">
-                <img src="https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png" class="avatar-img" />
-                <img src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" class="avatar-img" />
-                <img src="https://cube.elemecdn.com/9/c2/f0ee8a3c7c9638a54940382568c9dpng.png" class="avatar-img" />
-                <span class="avatar-more">+5k</span>
-              </div>
-            </div>
-          </div>
+          <h2>{{ isLogin ? '欢迎回来' : '创建账号' }}</h2>
+          <p>{{ isLogin ? '请登录以继续使用智能助手' : '注册新账户开启智慧体验' }}</p>
         </div>
-        <!-- Background Decoration -->
-        <div class="bg-decoration"></div>
-        <div class="blob blob-1"></div>
-        <div class="blob blob-2"></div>
-      </div>
 
-      <!-- Right: Form Area -->
-      <div class="form-side">
-        <div class="form-container">
-          <div class="form-header">
-            <h2>{{ isLogin ? '欢迎回来' : '创建账号' }}</h2>
-            <p>{{ isLogin ? '请登录您的账户以继续' : '注册一个新的账户开始体验' }}</p>
+        <!-- 登录/注册表单 -->
+        <form @submit.prevent="handleAuth" class="login-form">
+          <div class="form-group">
+            <label for="username">用户名 / 学号</label>
+            <input type="text" id="username" v-model="form.username" placeholder="请输入您的用户名" required>
           </div>
 
-          <form @submit.prevent="handleAuth" class="login-form">
-            <div class="form-group">
-              <label for="username">用户名 / 学号</label>
-              <input type="text" id="username" v-model="form.username" placeholder="请输入您的用户名" required>
-            </div>
-
-            <div class="form-group">
-              <label for="password">密码</label>
-              <input type="password" id="password" v-model="form.password" placeholder="请输入密码" required>
-            </div>
-
-            <div class="form-group" v-if="!isLogin">
-              <label for="confirmPassword">确认密码</label>
-              <input type="password" id="confirmPassword" v-model="form.confirmPassword" placeholder="请再次输入密码" required>
-            </div>
-
-            <div class="form-options" v-if="isLogin">
-              <label class="checkbox-container">
-                <input type="checkbox" v-model="form.remember">
-                <span class="checkmark"></span>
-                记住我
-              </label>
-              <a href="#" class="forgot-password">忘记密码？</a>
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-block" :disabled="loading">
-              {{ loading ? (isLogin ? '登录中...' : '注册中...') : (isLogin ? '立即登录' : '立即注册') }}
-            </button>
-
-            <div v-if="errorMessage" class="error-message">
-              {{ errorMessage }}
-            </div>
-          </form>
-
-          <div class="form-footer">
-            <p v-if="isLogin">还没有账号？ <a href="#" @click.prevent="toggleMode">立即注册</a></p>
-            <p v-else>已有账号？ <a href="#" @click.prevent="toggleMode">立即登录</a></p>
+          <div class="form-group">
+            <label for="password">密码</label>
+            <input type="password" id="password" v-model="form.password" placeholder="请输入密码" required>
           </div>
+
+          <div class="form-group glass-slide" v-if="!isLogin">
+            <label for="confirmPassword">确认密码</label>
+            <input type="password" id="confirmPassword" v-model="form.confirmPassword" placeholder="请再次输入密码" required>
+          </div>
+
+          <div class="form-options" v-if="isLogin">
+            <label class="checkbox-container">
+              <input type="checkbox" v-model="form.remember">
+              <span class="checkmark"></span>
+              记住我
+            </label>
+            <a href="#" class="forgot-password">忘记密码？</a>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" :disabled="loading">
+            <span>{{ loading ? (isLogin ? '登录中...' : '注册中...') : (isLogin ? '立即登录' : '立即注册') }}</span>
+            <div class="btn-glow"></div>
+          </button>
+
+          <div v-if="errorMessage" class="error-message">
+             {{ errorMessage }}
+          </div>
+        </form>
+
+        <div class="form-footer">
+          <p v-if="isLogin">还没有账号？ <a href="#" @click.prevent="toggleMode">立即注册</a></p>
+          <p v-else>已有账号？ <a href="#" @click.prevent="toggleMode">立刻登录</a></p>
         </div>
       </div>
     </div>
@@ -186,368 +143,207 @@ const handleAuth = async () => {
 <style scoped>
 :root {
   --primary: #0EA5E9;
-  --primary-hover: #0284C7;
-  --text-main: #0C4A6E;
-  --text-light: #64748B;
-  --bg-light: #F0F9FF;
-  --white: #ffffff;
-  --orange: #F97316;
+  --text-main: #1e293b;
+  --text-light: #475569;
 }
 
+/* 页面大背景与布局 */
 .login-page {
   min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: 'Nunito Sans', 'Rubik', sans-serif;
-  background-color: white;
+  background-color: #f0f4f8; 
   overflow: hidden;
   position: relative;
+}
+
+/* 液态流体背景动效 */
+.liquid-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, #e0f2fe 0%, #f3e8ff 100%);
+}
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.6;
+  animation: floatBlobs 20s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.color-1 {
+  top: -10%; left: -10%;
+  width: 50vw; height: 50vw;
+  background: #a5b4fc;
+  animation-delay: 0s;
+}
+
+.color-2 {
+  bottom: -20%; right: -10%;
+  width: 60vw; height: 60vw;
+  background: #bae6fd;
+  animation-delay: -5s;
+}
+
+.color-3 {
+  top: 30%; left: 40%;
+  width: 40vw; height: 40vw;
+  background: #fbcfe8;
+  animation-delay: -10s;
+}
+
+@keyframes floatBlobs {
+  0% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(10%, 15%) scale(1.1); }
+  66% { transform: translate(-5%, 5%) scale(0.9); }
+  100% { transform: translate(5%, -15%) scale(1.05); }
+}
+
+/* 极简毛玻璃卡片 */
+.glass-card {
   z-index: 10;
-  /* 确保位于任何全局背景之上 */
-}
-
-.split-container {
-  display: flex;
-  min-height: 100vh;
-  position: relative;
-  z-index: 11;
-}
-
-/* 左侧：营销/SaaS 风格 */
-.marketing-side {
-  flex: 1;
-  background: linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%);
-  color: white;
-  padding: 4rem;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
+  width: 420px;
+  max-width: 90vw;
+  padding: 40px;
+  background: rgba(255, 255, 255, 0.35); /* 半透明呈现后面的流体 */
+  backdrop-filter: blur(20px);           /* 核心毛玻璃模糊 */
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.6); /* 边缘高光线 */
+  border-radius: 24px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 
-.marketing-content {
-  position: relative;
-  z-index: 2;
-  max-width: 600px;
-  margin: 0 auto;
+.form-container {
+  width: 100%;
+}
+
+/* 头部 Header & Logo */
+.form-header { 
+  margin-bottom: 2rem; 
+  text-align: center; 
 }
 
 .logo {
-  font-size: 1.5rem;
-  font-weight: 800;
-  margin-bottom: 3rem;
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--text-main);
+  margin-bottom: 1.5rem;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  gap: 0.6rem;
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .logo::before {
   content: '';
   display: block;
-  width: 24px;
-  height: 24px;
-  background: white;
-  border-radius: 6px;
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, #38bdf8, #818cf8);
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(56, 189, 248, 0.4);
 }
 
-.headline {
-  font-size: 3.5rem;
-  font-weight: 800;
-  line-height: 1.2;
-  margin-bottom: 1.5rem;
-}
+.form-header h2 { font-size: 1.6rem; color: var(--text-main); font-weight: 800; margin-bottom: 0.5rem; }
+.form-header p { color: var(--text-light); font-size: 0.9rem; }
 
-.subheadline {
-  font-size: 1.25rem;
-  opacity: 0.9;
-  line-height: 1.6;
-  margin-bottom: 3rem;
-  max-width: 480px;
-}
-
-.features-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  margin-bottom: 3rem;
-}
-
-.feature-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  background: rgba(255, 255, 255, 0.1);
-  padding: 1rem;
-  border-radius: 12px;
-  backdrop-filter: blur(10px);
-}
-
-.feature-item .icon {
-  font-size: 1.5rem;
-}
-
-.feature-item h3 {
-  font-size: 1.1rem;
-  font-weight: 700;
-  margin-bottom: 0.25rem;
-}
-
-.feature-item p {
-  font-size: 0.9rem;
-  opacity: 0.8;
-  margin: 0;
-}
-
-.social-proof p {
-  font-size: 0.875rem;
-  opacity: 0.8;
-  margin-bottom: 0.75rem;
-}
-
-.avatar-group {
-  display: flex;
-}
-
-.avatar-img {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 2px solid #0EA5E9;
-  margin-left: -10px;
-  object-fit: cover;
-  background-color: white;
-}
-
-.avatar-img:first-child {
-  margin-left: 0;
-}
-
-.avatar-more {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: #F97316;
-  border: 2px solid #0EA5E9;
-  margin-left: -10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.bg-decoration {
-  position: absolute;
-  top: -20%;
-  right: -20%;
-  width: 800px;
-  height: 800px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 70%);
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-/* 右侧：表单区域 */
-.form-side {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  background-color: white;
-  /* 确保背景不透明 */
-  position: relative;
-  z-index: 20;
-  /* 确保表单位于最上层 */
-}
-
-.form-container {
-  width: 100%;
-  max-width: 420px;
-  background: white;
-  /* 双重保险 */
-  padding: 2rem;
-  /* 容器内边距 */
-  border-radius: 16px;
-  /* 可选：增加样式 */
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  /* 阴影用于与背景区分 */
-}
-
-.form-header {
-  margin-bottom: 2.5rem;
-  text-align: center;
-}
-
-.form-header h2 {
-  font-size: 2rem;
-  color: #0C4A6E;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
-}
-
-.form-header p {
-  color: #64748B;
-  font-size: 1rem;
-}
-
-.form-group {
-  margin-bottom: 1.5rem;
-}
-
+/* 表单组合 */
+.form-group { margin-bottom: 1.5rem; }
 .form-group label {
-  display: block;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #0C4A6E;
-  margin-bottom: 0.5rem;
+  display: block; font-size: 0.9rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;
 }
 
+/* 拟态玻璃输入框 */
 .form-group input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border: 2px solid #E2E8F0;
-  border-radius: 8px;
+  padding: 0.9rem 1.2rem;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 12px;
   font-size: 1rem;
-  transition: all 0.2s;
-  color: #0C4A6E;
-  background-color: #fff;
-  /* 显式白色背景 */
+  color: var(--text-main);
+  transition: all 0.3s ease;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+  box-sizing: border-box;
 }
+
+.form-group input::placeholder { color: #94a3b8; }
 
 .form-group input:focus {
   outline: none;
-  border-color: #0EA5E9;
-  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+  background: rgba(255, 255, 255, 0.9);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2), inset 0 2px 4px rgba(0,0,0,0.02);
 }
 
-.form-options {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-}
+/* 选项区域 */
+.form-options { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+.checkbox-container { font-size: 0.9rem; color: var(--text-light); display: flex; align-items: center; cursor: pointer; }
+.forgot-password { font-size: 0.9rem; color: #0284c7; text-decoration: none; font-weight: 700; }
+.forgot-password:hover { color: #0369a1; text-decoration: underline; }
 
-.checkbox-container {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  font-size: 0.9rem;
-  color: #64748B;
-}
-
-.checkbox-container input {
-  margin-right: 0.5rem;
-}
-
-.forgot-password {
-  font-size: 0.9rem;
-  color: #0EA5E9;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.forgot-password:hover {
-  text-decoration: underline;
-}
-
-.btn-block {
-  width: 100%;
-}
-
+/* 科幻质感主按钮 */
+.btn-block { width: 100%; }
 .btn-primary {
-  background-color: #0EA5E9;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
   color: white;
   border: none;
-  padding: 0.875rem;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: 700;
+  padding: 1rem;
+  border-radius: 12px;
+  font-size: 1.05rem;
+  font-weight: 800;
   cursor: pointer;
-  transition: transform 0.1s, background-color 0.2s;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
 }
 
 .btn-primary:hover {
-  background-color: #0284C7;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 15px 25px -5px rgba(99, 102, 241, 0.5);
 }
 
-.btn-primary:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-  transform: none;
-}
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+.btn-primary span { position: relative; z-index: 2; }
 
-.form-footer {
-  margin-top: 2rem;
-  text-align: center;
-  font-size: 0.9rem;
-  color: #64748B;
+/* 按钮内部发光动画 */
+.btn-glow {
+  position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+  background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 60%);
+  opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 1;
 }
+.btn-primary:hover .btn-glow { opacity: 1; transform: scale(1.2); }
 
-.form-footer a {
-  color: #0EA5E9;
-  text-decoration: none;
-  font-weight: 700;
-}
+/* 底部切换与报错提示 */
+.form-footer { margin-top: 1.5rem; text-align: center; font-size: 0.9rem; color: var(--text-light); }
+.form-footer a { color: #6366f1; text-decoration: none; font-weight: 800; transition: color 0.3s; }
+.form-footer a:hover { color: #4338ca; }
 
 .error-message {
-  margin-top: 1rem;
-  color: #ef4444;
-  font-size: 0.875rem;
-  text-align: center;
-  background: #fef2f2;
-  padding: 0.5rem;
-  border-radius: 6px;
+  margin-top: 1rem; color: #ef4444; font-size: 0.875rem; text-align: center; 
+  background: rgba(254, 226, 226, 0.8); border: 1px solid #fca5a5; padding: 0.8rem; border-radius: 10px;
 }
 
-/* 液态玻璃主题动画 */
-.blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(60px);
-  opacity: 0.4;
-  animation: float 20s infinite alternate;
-  pointer-events: none;
-}
-
-.blob-1 {
-  top: -10%;
-  left: -10%;
-  width: 400px;
-  height: 400px;
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.blob-2 {
-  bottom: -10%;
-  right: -10%;
-  width: 300px;
-  height: 300px;
-  background: rgba(255, 255, 255, 0.2);
-}
-
-@media (max-width: 1024px) {
-  .headline {
-    font-size: 2.5rem;
-  }
-
-  .marketing-side {
-    padding: 3rem;
-  }
-}
-
-@media (max-width: 768px) {
-  .split-container {
-    flex-direction: column;
-  }
-
-  .marketing-side {
-    display: none;
-  }
-
-  .form-side {
-    padding: 4rem 2rem;
-  }
+@media (max-width: 480px) {
+  .glass-card { padding: 30px 20px; border-radius: 16px; }
+  .logo { font-size: 1.5rem; }
+  .form-header h2 { font-size: 1.4rem; }
+  .form-header p { font-size: 0.85rem; }
+  .form-group input { padding: 0.8rem 1rem; }
+  .btn-primary { font-size: 1rem; padding: 0.9rem; }
 }
 </style>
