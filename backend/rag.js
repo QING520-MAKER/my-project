@@ -57,7 +57,7 @@ class SimpleRAG {
         }));
         
         // 【新增处理】只保留相似度大于 0.8 的结果，防止硬塞不相干的知识
-        const filteredResults = results.filter(r => r.score > 0.8);
+        const filteredResults = results.filter(r => r.score > 0.6);
         
         // 按相似度降序并截取
         filteredResults.sort((a, b) => b.score - a.score);
